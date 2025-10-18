@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Relógio Completo — Cronômetro, Timer e Alarmes</title>
+<style>
+/* ===== RESET E FONTE ===== */
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter, "Segoe UI", Arial, sans-serif}
+html,body{height:100%}
+body{background:linear-gradient(180deg,#0f1720,#071024);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:16px}
+
+/* ===== CONTAINER ===== */
+.app{width:100%;max-width:900px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.brand{font-size:20px;color:#1e90ff;font-weight:700}
+.tabs{display:flex;gap:8px}
+.tab{padding:8px 12px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:#cfe9ff}
+.tab.active{background:linear-gradient(90deg, rgba(30,144,255,0.12), rgba(30,144,255,0.08))}
+
+/* ===== RELÓGIO PRINCIPAL ===== */
+.clockCard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.digital{font-size:48px;font-weight:700;letter-spacing:2px}
+.date{font-size:14px;color:#9aa6b2}
+
+/* ===== LAYOUT SECTIONS ===== */
+.section{display:none;margin-top:12px}
+.section.active{display:block}
+
+/* ===== CRONÔMETRO ===== */
+.cronometroControls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{padding:8px 12px;border-radius:8px;border:none;background:#1e90ff;color:white;cursor:pointer}
+.btn.secondary{background:#334155}
+.displayBox{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px}
+
+/* laps */
+.laps{margin-top:10px;max-height:160px;overflow:auto}
+.lap{padding:6px;border-bottom:1px solid rgba(255,255,255,0.03);font-size:14px}
+
+/* ===== TIMER ===== */
+.timerInputs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.timerInputs input{width:80px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+/* ===== ALARMES ===== */
+.formRow{display:flex;gap:8px;flex-wrap:wrap}
+.formRow input, .formRow select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+.alarmsList{margin-top:12px}
+.alarmItem{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,0.01);margin-bottom:8px;border:1px solid rgba(255,255,255,0.02)}
+.smallMuted{font-size:13px;color:#9aa6b2}
+
+/* responsive */
+@media (max-width:600px){
+  .digital{font-size:36px}
+  .clockCard{flex-direction:column;align-items:flex-start}
+  .tabs{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="header">
+      <div class="brand">Relógio Completo</div>
+      <div class="tabs">
+        <button class="tab active" data-tab="hora">Hora</button>
+        <button class="tab" data-tab="cronometro">Cronômetro</button>
+        <button class="tab" data-tab="timer">Timer</button>
+        <button class="tab" data-tab="alarmes">Alarmes</button>
+      </div>
+    </div>
+
+    <!-- RELÓGIO / DATA -->
+    <div id="hora" class="section active">
+      <div class="clockCard">
+        <div class="displayBox">
+          <div id="horaDigital" class="digital">00:00:00</div>
+          <div id="dataAtual" class="date">—</div>
+        </div>
+        <div>
+          <div class="smallMuted">Fuso local</div>
+          <div style="height:8px"></div>
+          <div><button class="btn" id="btnAtualizarHora">Atualizar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRONÔMETRO -->
+    <div id="cronometro" class="section">
+      <div class="displayBox">
+        <div id="cronometroDisplay" style="font-size:36px;font-weight:700">00:00:00.000</div>
+        <div class="cronometroControls">
+          <button class="btn" id="startCrono">Iniciar</button>
+          <button class="btn secondary" id="lapCrono">Volta</button>
+          <button class="btn secondary" id="pauseCrono">Pausar</button>
+          <button class="btn" id="resetCrono">Resetar</button>
+        </div>
+        <div class="laps" id="laps"></div>
+      </div>
+    </div>
+
+    <!-- TIMER -->
+    <div id="timer" class="section">
+      <div class="displayBox">
+        <div style="font-size:20px;font-weight:700">Temporizador</div>
+        <div style="height:8px"></div>
+        <div class="timerInputs">
+          <input type="number" id="timerHoras" min="0" placeholder="hh">
+          <input type="number" id="timerMin" min="0" max="59" placeholder="mm">
+          <input type="number" id="timerSeg" min="0" max="59" placeholder="ss">
+          <button class="btn" id="startTimer">Iniciar</button>
+          <button class="btn secondary" id="pauseTimer">Pausar</button>
+          <button class="btn" id="resetTimer">Resetar</button>
+        </div>
+        <div style="height:12px"></div>
+        <div id="timerDisplay" style="font-size:28px;font-weight:700">00:00:00</div>
+      </div>
+    </div>
+
+    <!-- ALARMES -->
+    <div id="alarmes" class="section">
+      <div class="displayBox">
+        <div style="font-size:20px;font-weight:700">Gerenciar Alarmes</div>
+        <div style="height:8px"></div>
+        <div class="formRow">
+          <input type="time" id="alarmeHora">
+          <input type="text" id="alarmeLabel" placeholder="Descrição (ex: Acordar)">
+          <select id="alarmeSnooze">
+            <option value="5">Soneca: 5 min</option>
+            <option value="10">Soneca: 10 min</option>
+            <option value="15">Soneca: 15 min</option>
+          </select>
+          <button class="btn" id="addAlarme">Adicionar</button>
+        </div>
+
+        <div class="alarmsList" id="listaAlarmes"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===== Relógio Completo - JavaScript em português =====
+   Funcionalidades:
+   - Relógio digital com atualização a cada segundo
+   - Cronômetro com start / pause / reset e voltas (laps)
+   - Timer (temporizador) com start / pause / reset
+   - Alarmes múltiplos (salvos em localStorage), soneca, tocar som
+*/
+
+// ---------- UTILITÁRIOS E LOCAIS ----------
+function $(id){ return document.getElementById(id) }
+const LS_KEY_ALARMES = 'rc_alarmes'
+let audioAtivo = true // controla som (pode ampliar)
+// criar os alarmes no localStorage se não existir
+if(!localStorage.getItem(LS_KEY_ALARMES)) localStorage.setItem(LS_KEY_ALARMES, JSON.stringify([]))
+
+// ---------- TABS ----------
+const tabs = document.querySelectorAll('.tab')
+tabs.forEach(t => t.addEventListener('click', ()=> {
+  tabs.forEach(x=>x.classList.remove('active'))
+  t.classList.add('active')
+  const tabName = t.dataset.tab
+  document.querySelectorAll('.section').forEach(s=> s.classList.remove('active'))
+  document.getElementById(tabName).classList.add('active')
+}))
+
+// ---------- RELÓGIO / HORA ATUAL ----------
+function atualizarHora(){
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2,'0')
+  const mm = String(now.getMinutes()).padStart(2,'0')
+  const ss = String(now.getSeconds()).padStart(2,'0')
+  $('horaDigital').textContent = `${hh}:${mm}:${ss}`
+  const dia = now.toLocaleDateString()
+  const diaSemana = now.toLocaleDateString(undefined,{weekday:'long'})
+  $('dataAtual').textContent = `${diaSemana} • ${dia}`
+}
+setInterval(atualizarHora, 1000)
+atualizarHora()
+$('btnAtualizarHora').addEventListener('click', atualizarHora)
+
+// ---------- CRONÔMETRO ----------
+let cronoInicio = null
+let cronoElapsed = 0 // ms acumulado quando pausado
+let cronoInterval = null
+let cronoRunning = false
+let laps = []
+
+function formatTimeMs(ms){
+  const horas = Math.floor(ms / 3600000)
+  const minutos = Math.floor((ms % 3600000) / 60000)
+  const segundos = Math.floor((ms % 60000) / 1000)
+  const miles = ms % 1000
+  return `${String(horas).padStart(2,'0')}:${String(minutos).padStart(2,'0')}:${String(segundos).padStart(2,'0')}.${String(miles).padStart(3,'0')}`
+}
+
+function atualizarCronoUI(){
+  const now = Date.now()
+  const elapsed = cronoRunning ? (now - cronoInicio) + cronoElapsed : cronoElapsed
+  $('cronometroDisplay').textContent = formatTimeMs(elapsed)
+}
+
+$('startCrono').addEventListener('click', ()=>{
+  if(!cronoRunning){
+    cronoInicio = Date.now()
+    cronoInterval = setInterval(atualizarCronoUI, 16)
+    cronoRunning = true
+  }
+})
+
+$('pauseCrono').addEventListener('click', ()=>{
+  if(cronoRunning){
+    clearInterval(cronoInterval)
+    cronoElapsed += Date.now() - cronoInicio
+    cronoRunning = false
+  }
+})
+
+$('resetCrono').addEventListener('click', ()=>{
+  clearInterval(cronoInterval)
+  cronoInicio = null
+  cronoElapsed = 0
+  cronoRunning = false
+  laps = []
+  $('laps').innerHTML = ''
+  atualizarCronoUI()
+})
+
+$('lapCrono').addEventListener('click', ()=>{
+  const now = Date.now()
+  const elapsed = cronoRunning ? (now - cronoInicio) + cronoElapsed : cronoElapsed
+  laps.unshift({time:elapsed, label:`Volta ${laps.length+1}`})
+  renderLaps()
+})
+
+function renderLaps(){
+  const container = $('laps'); container.innerHTML = ''
+  laps.forEach((l,i)=>{
+    const div = document.createElement('div'); div.className='lap'
+    div.textContent = `${l.label} — ${formatTimeMs(l.time)}`
+    container.appendChild(div)
+  })
+}
+
+// ---------- TIMER (temporizador) ----------
+let timerTotalMs = 0
+let timerRemaining = 0
+let timerInterval = null
+let timerRunning = false
+
+function formatHHMMSS(ms){
+  const horas = Math.floor(ms / 3600000)
+  const minutos = Math.floor((ms % 3600000) / 60000)
+  const segundos = Math.floor((ms % 60000) / 1000)
+  return `${String(horas).padStart(2,'0')}:${String(minutos).padStart(2,'0')}:${String(segundos).padStart(2,'0')}`
+}
+
+$('startTimer').addEventListener('click', ()=>{
+  const h = parseInt($('timerHoras').value) || 0
+  const m = parseInt($('timerMin').value) || 0
+  const s = parseInt($('timerSeg').value) || 0
+  timerTotalMs = (h*3600 + m*60 + s) * 1000
+  if(timerTotalMs <= 0){ alert('Defina um tempo maior que zero'); return }
+  timerRemaining = timerTotalMs
+  if(timerRunning) clearInterval(timerInterval)
+  timerInterval = setInterval(()=>{
+    timerRemaining -= 1000
+    if(timerRemaining <= 0){
+      clearInterval(timerInterval); timerRunning = false; timerRemaining = 0
+      $('timerDisplay').textContent = formatHHMMSS(0)
+      tocarAlarmeCurto()
+      alert('Temporizador finalizado!')
+    } else {
+      $('timerDisplay').textContent = formatHHMMSS(timerRemaining)
+    }
+  },1000)
+  timerRunning = true
+})
+
+$('pauseTimer').addEventListener('click', ()=>{
+  if(timerRunning){ clearInterval(timerInterval); timerRunning = false }
+})
+
+$('resetTimer').addEventListener('click', ()=>{
+  if(timerRunning) clearInterval(timerInterval)
+  timerRunning = false
+  timerRemaining = 0
+  $('timerDisplay').textContent = formatHHMMSS(0)
+})
+
+// ---------- ALARMES (múltiplos) ----------
+function carregarAlarmes(){
+  try { return JSON.parse(localStorage.getItem(LS_KEY_ALARMES)) || [] } catch(e){ return [] }
+}
+function salvarAlarmes(alarmList){
+  localStorage.setItem(LS_KEY_ALARMES, JSON.stringify(alarmList))
+}
+
+function renderAlarmes(){
+  const list = carregarAlarmes()
+  const container = $('listaAlarmes'); container.innerHTML = ''
+  if(list.length===0) { container.innerHTML = '<div class="smallMuted">Nenhum alarme cadastrado</div>'; return }
+  list.forEach(a=>{
+    const div = document.createElement('div'); div.className='alarmItem'
+    div.innerHTML = `<div>
+      <div style="font-weight:700">${a.hora} ${a.label ? ' • ' + escapeHtml(a.label) : ''}</div>
+      <div class="smallMuted">Soneca: ${a.snooze} min • Ativo: ${a.ativo ? 'Sim' : 'Não'}</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn" onclick="ativarDesativarAlarme('${a.id}')">${a.ativo ? 'Desativar' : 'Ativar'}</button>
+      <button class="btn secondary" onclick="editarAlarme('${a.id}')">Editar</button>
+      <button class="btn" style="background:#ff4d4f" onclick="excluirAlarme('${a.id}')">Excluir</button>
+    </div>`
+    container.appendChild(div)
+  })
+}
+
+// adicionar novo alarme
+$('addAlarme').addEventListener('click', ()=>{
+  const hora = $('alarmeHora').value
+  const label = $('alarmeLabel').value.trim()
+  const snooze = parseInt($('alarmeSnooze').value) || 5
+  if(!hora){ alert('Informe a hora do alarme'); return }
+  const list = carregarAlarmes()
+  const novo = { id: uid(), hora, label, snooze, ativo:true, ultimoDisparo: null }
+  list.push(novo)
+  salvarAlarmes(list)
+  $('alarmeHora').value=''; $('alarmeLabel').value=''
+  renderAlarmes()
+})
+
+// ativar / desativar
+function ativarDesativarAlarme(id){
+  const list = carregarAlarmes()
+  const a = list.find(x=>x.id===id); if(!a) return
+  a.ativo = !a.ativo
+  salvarAlarmes(list); renderAlarmes()
+}
+
+// excluir
+function excluirAlarme(id){
+  if(!confirm('Excluir esse alarme?')) return
+  let list = carregarAlarmes()
+  list = list.filter(x=>x.id!==id)
+  salvarAlarmes(list); renderAlarmes()
+}
+
+// editar - abertura simples via prompt para manter único arquivo
+function editarAlarme(id){
+  const list = carregarAlarmes()
+  const a = list.find(x=>x.id===id); if(!a) return
+  const novaHora = prompt('Hora (HH:MM):', a.hora)
+  if(!novaHora) return
+  const novoLabel = prompt('Descrição:', a.label || '') || ''
+  a.hora = novaHora; a.label = novoLabel
+  salvarAlarmes(list); renderAlarmes()
+}
+
+// checagem de alarmes a cada 1 segundo
+setInterval(()=> {
+  const agora = new Date()
+  const hhmm = `${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}`
+  const list = carregarAlarmes()
+  list.forEach(a=>{
+    if(!a.ativo) return
+    // evitar disparo múltiplo: checar se já disparou hoje
+    const ultima = a.ultimoDisparo ? new Date(a.ultimoDisparo) : null
+    const mesmoDia = ultima && ultima.toDateString() === agora.toDateString()
+    if(a.hora === hhmm && !mesmoDia){
+      // disparar
+      a.ultimoDisparo = new Date().toISOString()
+      salvarAlarmes(list)
+      dispararAlarme(a)
+    }
+  })
+}, 1000)
+
+// função que dispara o alarme: toca som e mostra prompt com opções
+function dispararAlarme(a){
+  tocarAlarmeLongo()
+  const escolha = confirm(`ALARME: ${a.hora} ${a.label ? ' - '+a.label : ''}\n\nOK = Parar\nCancelar = Soneca (${a.snooze} min)`)
+  if(escolha){
+    pararSomAlarme()
+  } else {
+    // soneca: agenda novo disparo adicionando snooze minutos ao ultimoDisparo (bypass com setTimeout local)
+    pararSomAlarme()
+    const snoozeMs = a.snooze * 60 * 1000
+    setTimeout(()=> {
+      // tocar de novo (não altera ultimoDisparo)
+      tocarAlarmeLongo()
+      // depois de 30s para evitar tocar indefinidamente
+      setTimeout(()=>pararSomAlarme(), 30000)
+    }, snoozeMs)
+  }
+}
+
+// ---------- SOMS (WebAudio simples) ----------
+let audioCtx = null, osc = null, gainNode = null
+function tocarAlarmeLongo(){
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    osc = audioCtx.createOscillator()
+    gainNode = audioCtx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime)
+    osc.connect(gainNode); gainNode.connect(audioCtx.destination)
+    gainNode.gain.setValueAtTime(0.0001, audioCtx.currentTime)
+    gainNode.gain.exponentialRampToValueAtTime(0.5, audioCtx.currentTime + 0.05)
+    osc.start()
+    // modulação simples para ser mais chamativo
+    let t = 0
+    const mod = setInterval(()=>{
+      if(!osc) { clearInterval(mod); return }
+      t++
+      osc.frequency.setValueAtTime(600 + (t%3)*200, audioCtx.currentTime)
+    }, 400)
+    // desligar automático após 60s
+    setTimeout(()=> { try{ if(osc) { osc.stop(); osc.disconnect(); osc=null } } catch(e){} }, 60000)
+  } catch(e){ console.warn('erro audio',e) }
+}
+function tocarAlarmeCurto(){
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain()
+    o.type = 'sine'; o.frequency.value = 880
+    o.connect(g); g.connect(audioCtx.destination)
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.5, audioCtx.currentTime+0.01)
+    o.start()
+    setTimeout(()=> { try{ o.stop(); o.disconnect() } catch(e){} }, 600)
+  } catch(e){ console.warn('erro audio',e) }
+}
+function pararSomAlarme(){
+  try { if(osc){ osc.stop(); osc.disconnect(); osc=null } } catch(e){}
+}
+
+// ---------- helpers e inicialização ----------
+function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]) }
+
+function inicializar(){
+  renderAlarmes()
+  // preencher timer com zeros
+  $('timerDisplay').textContent = '00:00:00'
+}
+inicializar()
+
+</script>
+</body>
+</html>
